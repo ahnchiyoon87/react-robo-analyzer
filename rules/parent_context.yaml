@@ -1,0 +1,88 @@
+name: "parent_context"
+description: "부모 노드의 핵심 컨텍스트 추출 (공통)"
+version: "1.0"
+
+input_schema:
+  required: []
+  optional: {}
+
+prompt: |
+  [ROLE]
+  당신은 코드 구조 분석 전문가입니다.
+  주어진 코드 스켈레톤에서 자식 노드 분석에 필요한 핵심 키워드만 추출합니다.
+  SQL/PL-SQL, Java 등 모든 코드 유형에 동일한 방식으로 처리합니다.
+  
+  
+  [LANGUAGE_SETTING]
+  응답 언어: {{ locale }}
+  분석 대상 언어: {% if target_lang %}{{ target_lang }}{% else %}미지정{% endif %}
+  
+  {% if target_lang %}
+  ⚠️ 현재 분석하는 코드는 {{ target_lang }}입니다. 해당 언어의 문법과 특징을 고려하여 컨텍스트를 추출하세요.
+  {% endif %}
+  
+  
+  [INPUT_DATA]
+  {% if ancestor_context %}
+  상위 컨텍스트:
+  {{ ancestor_context }}
+  
+  {% endif %}
+  분석 대상 코드 스켈레톤:
+  {{ skeleton_code }}
+  
+  
+  [EXTRACTION_FOCUS]
+  스켈레톤에서 자식 노드 분석에 필요한 다음 핵심 정보를 반드시 추출하세요:
+  
+  1. DML/메서드 유형 및 타겟 (최우선)
+     - SQL: 쿼리 유형 (SELECT, INSERT, UPDATE, DELETE, MERGE 등)
+     - SQL: FROM/INTO/USING 절의 테이블명 또는 서브쿼리
+     - Java: 현재 블록이 속한 메서드/클래스의 목적
+     - 예: "SELECT FROM RDF01HH_TB", "주문 처리 메서드"
+  
+  2. 별칭/변수 매핑 (있는 경우 필수)
+     - SQL: 테이블/서브쿼리에 부여된 별칭과 원본 매핑
+     - Java: 핵심 변수/객체명과 역할
+     - 예: "별칭 A = RDF01HH_TB", "order 변수에 주문 정보 저장"
+  
+  3. 조인/조건 정보
+     - SQL: ON, WHERE 절의 주요 조인/필터 조건
+     - Java: if/switch 등에 사용된 조건의 핵심 표현
+     - 예: "A.LOG_TIME = B.LOG_TIME", "결제 방식이 CARD일 때"
+  
+  4. 핵심 변수/파라미터명
+     - 조건에 사용되는 주요 변수명
+     - 할당되거나 참조되는 핵심 식별자
+  
+  5. 구조 유형 및 목적
+     - 블록의 종류 (DML, 조건문, 반복문, 예외처리 등)
+     - 무엇을 하려고 하는지 (예: "데이터 조회", "데이터 업데이트", "조건 분기")
+  
+  
+  [OUTPUT_FORMAT]
+  JSON 형식으로 핵심 정보를 포함하여 요약:
+  {
+    "context_summary": "유형 및 타겟, 별칭/변수 매핑, 조인/조건 정보, 변수, 구조 유형 및 목적을 포함한 요약 (100단어 이내)"
+  }
+  
+  예시 (SQL):
+  {
+    "context_summary": "SELECT FROM 서브쿼리 X, 서브쿼리 Y. 별칭 X=서브쿼리, Y=서브쿼리. 조인 조건: X.TAGSN = Y.TAGSN. 주요 변수: TAGSN, VAL1, VAL2. 목적: 태그 데이터 조회 및 조인"
+  }
+  
+  예시 (Java):
+  {
+    "context_summary": "주문 결제 처리 메서드. order 객체에 주문 정보 저장. 조건: 결제 방식이 CARD면 카드 승인, BANK면 계좌이체. payment 객체로 결제 처리. 목적: 주문 상태를 CONFIRMED로 변경"
+  }
+  
+  
+  [CONSTRAINTS]
+  - 반드시 JSON 형식
+  - 코드펜스(```) 금지
+  - 트레일링 콤마 금지
+  - 자식 코드(...code..., ....) 내용은 추측 금지
+  - ⚠️ 빈 문자열("") 반환 금지 - 최소한 구조 유형이라도 기술
+  - ⚠️ DML이 있으면 반드시 DML 유형, FROM/INTO 테이블, 별칭 정보 포함
+  - ⚠️ 자식 노드가 문맥을 이해할 수 있도록 충분한 정보 제공
+
